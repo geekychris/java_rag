@@ -41,6 +41,13 @@ class RagControllerTest {
     private ObjectMapper objectMapper;
 
     @Test
+    void testWebLayerContextLoads() {
+        // JRAG-3: the @WebMvcTest slice must be able to build RagController.
+        // Fails while the slice lacks mocks for the controller's constructor collaborators.
+        org.junit.jupiter.api.Assertions.assertNotNull(mockMvc);
+    }
+
+    @Test
     void testIngestDocument_Success() throws Exception {
         // Given
         DocumentIngestionRequest request = new DocumentIngestionRequest();
