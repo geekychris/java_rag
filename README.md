@@ -1172,3 +1172,14 @@ For issues and questions:
 2. Review application logs
 3. Create an issue in the repository
 4. Consult Spring Boot and Spring AI documentation
+
+## File viewer access (`/api/v1/file-viewer/*`)
+
+The file viewer is **disabled by default**. It serves a file only if the request carries the
+`X-File-Viewer-Token` header matching `rag.file-viewer.api-token` **and** the file's real path
+(symlinks and `..` resolved) is under one of `rag.file-viewer.allowed-roots` (the indexed roots).
+Opt in, e.g. for local dev:
+
+```
+RAG_FILE_VIEWER_ALLOWED_ROOTS=/data/docs,/home/me/notes RAG_FILE_VIEWER_API_TOKEN=change-me java -jar ...
+```

@@ -2,6 +2,7 @@ package com.example.ragservice.controller;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
@@ -14,7 +15,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Base64;
+import java.util.List;
+import java.util.Objects;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -25,6 +30,62 @@ public class FileViewerController {
 
     private static final Logger logger = LoggerFactory.getLogger(FileViewerController.class);
 
+    static final String TOKEN_HEADER = "X-File-Viewer-Token";
+
+    private final List<Path> allowedRoots;
+    private final String apiToken;
+
+    /**
+     * Safe by default: with no allowed roots or no token configured every request is refused.
+     */
+    public FileViewerController(
+            @Value("${rag.file-viewer.allowed-roots:}") List<String> allowedRoots,
+            @Value("${rag.file-viewer.api-token:}") String apiToken) {
+        this.allowedRoots = allowedRoots.stream()
+                .filter(r -> r != null && !r.isBlank())
+                .map(r -> {
+                    try {
+                        return Paths.get(r.trim()).toRealPath();
+                    } catch (IOException | RuntimeException e) {
+                        logger.warn("Ignoring unusable file-viewer root: {}", r);
+                        return null;
+                    }
+                })
+                .filter(Objects::nonNull)
+                .toList();
+        this.apiToken = apiToken == null ? "" : apiToken;
+    }
+
+    private boolean isAuthorized(String token) {
+        if (apiToken.isEmpty() || token == null) {
+            return false;
+        }
+        return MessageDigest.isEqual(apiToken.getBytes(StandardCharsets.UTF_8),
+                token.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Resolves the requested path to its real path (symlinks and ".." resolved) and returns it
+     * only if it lies under an allowed root; otherwise null. Non-existent files yield null too.
+     */
+    private Path resolveAllowed(Path requested) {
+        try {
+            Path real = requested.toRealPath();
+            for (Path root : allowedRoots) {
+                if (real.startsWith(root)) {
+                    return real;
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            // fall through
+        }
+        return null;
+    }
+
+    private static ResponseEntity<?> unauthorized() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied"));
+    }
+
     /**
      * Serves file content for viewing in the browser
      * 
@@ -32,11 +93,19 @@ public class FileViewerController {
      * @return File content with appropriate headers
      */
     @GetMapping("/content")
-    public ResponseEntity<?> getFileContent(@RequestParam String path) {
+    public ResponseEntity<?> getFileContent(@RequestParam String path,
+            @RequestHeader(value = TOKEN_HEADER, required = false) String token) {
         try {
             // Decode the base64 encoded path
             String decodedPath = new String(Base64.getDecoder().decode(path));
-            Path filePath = Paths.get(decodedPath);
+            if (!isAuthorized(token)) {
+                return unauthorized();
+            }
+            Path filePath = resolveAllowed(Paths.get(decodedPath));
+            if (filePath == null) {
+                // Same answer for "outside roots" and "missing": do not reveal file existence
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied"));
+            }
             
             logger.info("Serving file content for: {}", decodedPath);
             
@@ -123,10 +192,18 @@ public class FileViewerController {
      * @return File metadata
      */
     @GetMapping("/info")
-    public ResponseEntity<?> getFileInfo(@RequestParam String path) {
+    public ResponseEntity<?> getFileInfo(@RequestParam String path,
+            @RequestHeader(value = TOKEN_HEADER, required = false) String token) {
         try {
             String decodedPath = new String(Base64.getDecoder().decode(path));
-            Path filePath = Paths.get(decodedPath);
+            if (!isAuthorized(token)) {
+                return unauthorized();
+            }
+            Path filePath = resolveAllowed(Paths.get(decodedPath));
+            if (filePath == null) {
+                // Same answer for "outside roots" and "missing": do not reveal file existence
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied"));
+            }
             
             logger.info("Getting file info for: {}", decodedPath);
             
@@ -172,10 +249,18 @@ public class FileViewerController {
      * @return File as downloadable resource
      */
     @GetMapping("/download")
-    public ResponseEntity<?> downloadFile(@RequestParam String path) {
+    public ResponseEntity<?> downloadFile(@RequestParam String path,
+            @RequestHeader(value = TOKEN_HEADER, required = false) String token) {
         try {
             String decodedPath = new String(Base64.getDecoder().decode(path));
-            Path filePath = Paths.get(decodedPath);
+            if (!isAuthorized(token)) {
+                return unauthorized();
+            }
+            Path filePath = resolveAllowed(Paths.get(decodedPath));
+            if (filePath == null) {
+                // Same answer for "outside roots" and "missing": do not reveal file existence
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied"));
+            }
             
             logger.info("Downloading file: {}", decodedPath);
             
