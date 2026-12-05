@@ -6,6 +6,8 @@ import com.example.ragservice.dto.SearchRequest;
 import com.example.ragservice.model.Document;
 import com.example.ragservice.model.SearchResult;
 import com.example.ragservice.service.CsvProcessingService;
+import com.example.ragservice.service.SemanticSummarizationService;
+import com.example.ragservice.service.SummarizationService;
 import com.example.ragservice.service.VectorStoreService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,12 @@ class RagControllerTest {
 
     @MockBean
     private CsvProcessingService csvProcessingService;
+
+    @MockBean
+    private SummarizationService summarizationService;
+
+    @MockBean
+    private SemanticSummarizationService semanticSummarizationService;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -106,7 +114,7 @@ class RagControllerTest {
         List<Document> documents = Arrays.asList(doc1, doc2);
 
         when(csvProcessingService.isValidCsv(csvContent)).thenReturn(true);
-        when(csvProcessingService.parseCsvToDocuments(csvContent, "content", "csv-source"))
+        when(csvProcessingService.parseCsvToDocuments(csvContent, "content", "doc_id", "csv-source"))
                 .thenReturn(documents);
         when(csvProcessingService.getCsvHeaders(csvContent))
                 .thenReturn(Arrays.asList("title", "content"));
@@ -152,7 +160,7 @@ class RagControllerTest {
         SearchResult result = new SearchResult(doc, 0.8);
         List<SearchResult> results = Arrays.asList(result);
 
-        when(vectorStoreService.searchSimilar("test-index", "test query", 5, 0.5))
+        when(vectorStoreService.searchSimilar("test-index", "test query", 5, 0.5, false))
                 .thenReturn(results);
 
         // When & Then
