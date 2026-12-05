@@ -5,7 +5,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.2.1</version>
+        <version>3.3.13</version>
         <relativePath/>
     </parent>
     <groupId>com.example</groupId>
@@ -16,7 +16,20 @@
     <properties>
         <java.version>21</java.version>
         <spring-ai.version>0.8.1</spring-ai.version>
-        <opensearch.version>2.11.1</opensearch.version>
+        <opensearch.version>2.19.4</opensearch.version>
+        <opensearch-java.version>2.19.0</opensearch-java.version>
+        <!-- JRAG-2: security overrides of Spring Boot managed versions -->
+        <tomcat.version>10.1.59</tomcat.version>
+        <spring-framework.version>6.1.21</spring-framework.version>
+        <jackson-bom.version>2.18.11</jackson-bom.version>
+        <logback.version>1.5.34</logback.version>
+        <log4j2.version>2.25.5</log4j2.version>
+        <commons-lang3.version>3.18.0</commons-lang3.version>
+        <httpclient5.version>5.6.3</httpclient5.version>
+        <httpcore5.version>5.4.3</httpcore5.version>
+        <json-path.version>2.9.0</json-path.version>
+        <assertj.version>3.27.7</assertj.version>
+        <tika.version>3.2.2</tika.version>
     </properties>
     <dependencies>
         <!-- Spring Boot Starters -->
@@ -48,7 +61,7 @@
         <dependency>
             <groupId>org.opensearch.client</groupId>
             <artifactId>opensearch-java</artifactId>
-            <version>${opensearch.version}</version>
+            <version>${opensearch-java.version}</version>
         </dependency>
         
         <!-- CSV Processing -->
@@ -74,22 +87,22 @@
         <dependency>
             <groupId>org.apache.tika</groupId>
             <artifactId>tika-core</artifactId>
-            <version>2.9.1</version>
+            <version>${tika.version}</version>
         </dependency>
         <dependency>
             <groupId>org.apache.tika</groupId>
             <artifactId>tika-parsers-standard-package</artifactId>
-            <version>2.9.1</version>
+            <version>${tika.version}</version>
         </dependency>
         <dependency>
             <groupId>org.apache.poi</groupId>
             <artifactId>poi</artifactId>
-            <version>5.2.5</version>
+            <version>5.4.0</version>
         </dependency>
         <dependency>
             <groupId>org.apache.poi</groupId>
             <artifactId>poi-ooxml</artifactId>
-            <version>5.2.5</version>
+            <version>5.4.0</version>
         </dependency>
         
         <!-- Testing -->
@@ -117,6 +130,16 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- JRAG-2: pins for transitive dependencies -->
+            <dependency><groupId>org.bouncycastle</groupId><artifactId>bcprov-jdk18on</artifactId><version>1.85</version></dependency>
+            <dependency><groupId>org.bouncycastle</groupId><artifactId>bcpkix-jdk18on</artifactId><version>1.84</version></dependency>
+            <dependency><groupId>org.bouncycastle</groupId><artifactId>bcutil-jdk18on</artifactId><version>1.84</version></dependency>
+            <dependency><groupId>org.apache.commons</groupId><artifactId>commons-compress</artifactId><version>1.26.0</version></dependency>
+            <dependency><groupId>com.github.junrar</groupId><artifactId>junrar</artifactId><version>7.6.1</version></dependency>
+            <dependency><groupId>com.google.protobuf</groupId><artifactId>protobuf-java</artifactId><version>3.25.5</version></dependency>
+            <dependency><groupId>net.minidev</groupId><artifactId>json-smart</artifactId><version>2.5.2</version></dependency>
+            <dependency><groupId>org.apache.james</groupId><artifactId>apache-mime4j-core</artifactId><version>0.8.10</version></dependency>
+            <dependency><groupId>org.xmlunit</groupId><artifactId>xmlunit-core</artifactId><version>2.10.0</version></dependency>
             <dependency>
                 <groupId>org.springframework.ai</groupId>
                 <artifactId>spring-ai-bom</artifactId>
@@ -139,6 +162,12 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <!-- JRAG-2: Surefire shades commons-lang3/commons-compress onto the test classpath; newer shades fixed versions -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.5</version>
             </plugin>
         </plugins>
     </build>
